@@ -1,0 +1,20 @@
+{
+  "name": "devops-basic",
+  "version": "1.0.0",
+  "description": "Simple Node.js + Express + Redis project covering core DevOps concepts",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "jest --forceExit",
+    "lint": "eslint src/ tests/"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "redis": "^4.6.13"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0",
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0"
+  }
+}
