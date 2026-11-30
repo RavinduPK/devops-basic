@@ -1,1 +1,138 @@
+name: DevOps CI/CD Pipeline
 
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  # ==========================================================
+  # JOB 1: CI - Code Quality, Unit Tests & Dependency Security
+  # ==========================================================
+  test-and-quality:
+    name: Lint, Test & Security Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies (clean install)
+        run: npm ci
+
+      - name: Run Linter (ESLint)
+        run: npm run lint
+
+      - name: Run Unit Tests (Jest)
+        run: npm test
+
+      - name: Dependency Security Audit
+        run: npm audit --audit-level=high
+
+  # ==========================================================
+  # JOB 2: Build, Vulnerability Scan (Trivy) & Push to GHCR
+  # ==========================================================
+  build-and-push:
+    name: Build, Scan & Push Docker Image
+    needs: test-and-quality
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Normalize lowercase image name
+        id: prep
+        run: |
+          IMAGE_NAME=$(echo "${{ env.REGISTRY }}/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "image_name=$IMAGE_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata (SHA & latest tags)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.prep.outputs.image_name }}
+          tags: |
+            type=sha
+            type=raw,value=latest
+
+      - name: Build Docker image (load locally for scanning)
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: false
+          load: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Scan Docker image for CVEs (Trivy)
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ steps.prep.outputs.image_name }}:latest
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          severity: 'CRITICAL'
+
+      - name: Push Docker image to GHCR
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  # ==========================================================
+  # JOB 3: CD - Deploy (Simulated + Ready for VPS/EC2 SSH)
+  # ==========================================================
+  deploy:
+    name: Deploy to Environment
+    needs: build-and-push
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deployment Summary
+        run: |
+          IMAGE_NAME=$(echo "${{ env.REGISTRY }}/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "CI/CD Pipeline passed! Ready to deploy:"
+          echo "Image: $IMAGE_NAME:sha-${GITHUB_SHA::7}"
+          echo "Latest: $IMAGE_NAME:latest"
+
+      # Real VPS / AWS EC2 server ekakata auto deploy karanna nam:
+      # GitHub Repo Settings -> Secrets -> SERVER_HOST, SERVER_USER, SERVER_SSH_KEY add karala uncomment karanna:
+      # - name: Deploy via SSH
+      #   uses: appleboy/ssh-action@v1.0.3
+      #   with:
+      #     host: ${{ secrets.SERVER_HOST }}
+      #     username: ${{ secrets.SERVER_USER }}
+      #     key: ${{ secrets.SERVER_SSH_KEY }}
+      #     script: |
+      #       cd /opt/devops-basic
+      #       docker compose pull
+      #       docker compose up -d --remove-orphans
+      #       docker image prune -f
