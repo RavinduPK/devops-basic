@@ -1,8 +1,10 @@
+const path = require('path');
 const express = require('express');
 
 function createApp(redisClient) {
   const app = express();
   app.use(express.json());
+  app.use(express.static(path.join(__dirname, '../public')));
 
   // Health check endpoint (Docker, Load Balancer & Kubernetes checks)
   app.get('/health', (req, res) => {
@@ -13,8 +15,8 @@ function createApp(redisClient) {
     });
   });
 
-  // Main endpoint (increments visit counter in Redis)
-  app.get('/', async (req, res) => {
+  // Main API endpoint (increments visit counter in Redis)
+  app.get('/api/visits', async (req, res) => {
     try {
       const visits = redisClient ? await redisClient.incr('visits') : 1;
       res.json({

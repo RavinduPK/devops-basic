@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DevOps CI/CD Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 32px;
+      max-width: 560px;
+      width: 100%;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      gap: 12px;
+    }
+    h1 { font-size: 1.4rem; font-weight: 700; color: #f8fafc; }
+    .badge {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .badge-up { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.35); }
+    .badge-down { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.35); }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .stat {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .stat-label { font-size: 0.8rem; color: #94a3b8; margin-bottom: 6px; }
+    .stat-value { font-size: 2rem; font-weight: 700; color: #38bdf8; }
+    .stat-sub { font-size: 0.75rem; color: #64748b; margin-top: 6px; word-break: break-all; }
+    .actions { display: flex; gap: 12px; margin-bottom: 24px; }
+    button {
+      flex: 1;
+      padding: 11px 16px;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: #0284c7; color: #ffffff; }
+    .btn-secondary { background: #334155; color: #e2e8f0; }
+    .stack-title { font-size: 0.78rem; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.06em; margin-bottom: 10px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag {
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="header">
+      <h1>DevOps CI/CD Dashboard</h1>
+      <span id="healthBadge" class="badge badge-down">CHECKING...</span>
+    </div>
+
+    <div class="grid">
+      <div class="stat">
+        <div class="stat-label">Redis Visit Counter</div>
+        <div id="visitsValue" class="stat-value">-</div>
+        <div id="visitsMsg" class="stat-sub">Connecting to Redis...</div>
+      </div>
+
+      <div class="stat">
+        <div class="stat-label">App Uptime</div>
+        <div id="uptimeValue" class="stat-value">-</div>
+        <div id="timestampValue" class="stat-sub">-</div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-primary" onclick="loadVisits()">Record Visit (+1)</button>
+      <button class="btn-secondary" onclick="loadHealth()">Refresh Health</button>
+    </div>
+
+    <div class="stack-title">DevOps Stack Covered</div>
+    <div class="tags">
+      <span class="tag">Node.js + Express</span>
+      <span class="tag">Redis Volume</span>
+      <span class="tag">Multi-Stage Docker</span>
+      <span class="tag">Docker Compose</span>
+      <span class="tag">GitHub Actions CI/CD</span>
+      <span class="tag">Trivy + GHCR</span>
+    </div>
+  </main>
+
+  <script>
+    async function loadVisits() {
+      try {
+        const res = await fetch('/api/visits');
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Request failed');
+        document.getElementById('visitsValue').textContent = data.visits;
+        document.getElementById('visitsMsg').textContent = data.message;
+      } catch (err) {
+        document.getElementById('visitsValue').textContent = 'ERR';
+        document.getElementById('visitsMsg').textContent = err.message;
+      }
+    }
+
+    async function loadHealth() {
+      const badge = document.getElementById('healthBadge');
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+        badge.textContent = data.status;
+        badge.className = 'badge badge-up';
+        document.getElementById('uptimeValue').textContent = Math.floor(data.uptime) + 's';
+        document.getElementById('timestampValue').textContent = new Date(data.timestamp).toLocaleTimeString();
+      } catch (err) {
+        badge.textContent = 'DOWN';
+        badge.className = 'badge badge-down';
+      }
+    }
+
+    loadHealth();
+    loadVisits();
+  </script>
+</body>
+</html>

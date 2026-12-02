@@ -12,20 +12,21 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
-# Copy production dependencies and application source only
+# Copy production dependencies, source code, and static UI
 COPY --from=deps /app/node_modules ./node_modules
 COPY package*.json ./
 COPY src ./src
+COPY public ./public
 
 # Security (DevSecOps): Strip unused package managers (npm/yarn/corepack) to reduce
 # attack surface & eliminate package-manager CVEs, then run as non-root user
 RUN rm -rf /usr/local/lib/node_modules/npm \
-           /usr/local/lib/node_modules/corepack \
-           /usr/local/bin/npm \
-           /usr/local/bin/npx \
-           /usr/local/bin/corepack \
-           /opt/yarn* \
-    && chown -R node:node /app
+  /usr/local/lib/node_modules/corepack \
+  /usr/local/bin/npm \
+  /usr/local/bin/npx \
+  /usr/local/bin/corepack \
+  /opt/yarn* \
+  && chown -R node:node /app
 USER node
 
 EXPOSE 3000
